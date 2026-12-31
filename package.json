@@ -1,0 +1,33 @@
+{
+  "name": "goods-arrange-puzzle-3d",
+  "private": true,
+  "version": "0.4.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "typecheck": "tsc --noEmit",
+    "build": "tsc --noEmit && vite build",
+    "test": "vitest run",
+    "levels": "tsx tools/bake-levels.ts",
+    "thumbs": "node tools/thumbs.mjs",
+    "android": "tools/build-android.sh debug",
+    "android:release": "tools/build-android.sh release"
+  },
+  "dependencies": {
+    "@babylonjs/core": "9.40.0",
+    "@capacitor-community/admob": "7.2.0",
+    "@capacitor/android": "7.6.11",
+    "@capacitor/app": "7.1.2",
+    "@capacitor/core": "7.6.11",
+    "@fontsource-variable/fredoka": "6.0.1"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "7.6.11",
+    "@types/node": "22.20.8",
+    "playwright-core": "1.66.1",
+    "tsx": "4.23.18",
+    "typescript": "5.9.3",
+    "vite": "8.4.6",
+    "vitest": "4.1.12"
+  }
+}

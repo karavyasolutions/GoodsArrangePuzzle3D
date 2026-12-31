@@ -1,0 +1,48 @@
+# Installed packages and build output (made again by npm install / npm run android)
+node_modules/
+dist/
+release/
+build/
+.gradle/
+.vite/
+coverage/
+*.tsbuildinfo
+
+# App files and archives
+*.apk
+*.aab
+*.apks
+*.idsig
+*.zip
+*.rar
+*.7z
+*.tar
+*.tar.gz
+*.tgz
+
+# Private: never put these in git
+*.jks
+*.keystore
+*.p12
+android/keystore.properties
+.env
+.env.*
+!.env.example
+
+# This computer only
+android/local.properties
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db
+
+# Logs and temporary files
+*.log
+*.tmp
+*.bak
+*.swp
+*~
+.cache/
+.kotlin/
+__pycache__/

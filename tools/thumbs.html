@@ -1,0 +1,11 @@
+<!doctype html><script type="module">
+import '@fontsource-variable/fredoka';
+import '@babylonjs/core/Helpers/sceneHelpers'; import '@babylonjs/core/Materials/Textures/Loaders/envTextureLoader';
+import { Engine } from '@babylonjs/core/Engines/engine'; import { Scene } from '@babylonjs/core/scene'; import { FreeCamera } from '@babylonjs/core/Cameras/freeCamera'; import { DirectionalLight } from '@babylonjs/core/Lights/directionalLight';
+import { Vector3 } from '@babylonjs/core/Maths/math.vector'; import { Color4 } from '@babylonjs/core/Maths/math.color'; import { CubeTexture } from '@babylonjs/core/Materials/Textures/cubeTexture';
+import { MODEL_IDS, productMesh } from '/src/three/products.ts';
+window.make = async () => { await document.fonts.load('700 40px "Fredoka Variable"'); const c = document.createElement('canvas'); c.width = c.height = 192; const e = new Engine(c, true, { preserveDrawingBuffer: true, alpha: true }), s = new Scene(e); s.clearColor = new Color4(0, 0, 0, 0);
+  const cam = new FreeCamera('c', new Vector3(-1.1, 1.35, -5.4), s); cam.fov = 0.27; cam.setTarget(new Vector3(0, 0.58, 0)); s.environmentTexture = CubeTexture.CreateFromPrefilteredData('/env/studio.env', s); s.environmentIntensity = 0.8; new DirectionalLight('l', new Vector3(0.3, -0.8, 1), s).intensity = 2.4;
+  const ip = s.imageProcessingConfiguration; ip.toneMappingEnabled = true; ip.toneMappingType = 2; ip.exposure = 1.25; ip.contrast = 1.05; const out = {};
+  for (const id of MODEL_IDS) { const m = productMesh(id, s); m.isVisible = true; await s.whenReadyAsync(); s.render(); s.render(); out[id] = c.toDataURL('image/webp', 0.85); m.isVisible = false; } return out; };
+</script>
