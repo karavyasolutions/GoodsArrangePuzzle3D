@@ -1,0 +1,4 @@
+// Icon ideas as 1024 px pictures: node tools/icons.mjs <folder> [start of name]. Needs `npm run dev` running.
+import fs from 'node:fs'; import { chromium } from 'playwright-core';
+const b = await chromium.launch({ executablePath: process.env.CHROME ?? '/usr/bin/google-chrome', args: ['--use-gl=angle', '--use-angle=vulkan', '--enable-features=Vulkan', '--ignore-gpu-blocklist', '--enable-gpu'], ignoreDefaultArgs: ['--enable-unsafe-swiftshader', '--disable-gpu'] }), p = await b.newPage(); p.on('pageerror', (e) => { console.error(e.message); process.exitCode = 1; });
+await p.goto('http://localhost:5190/tools/icons.html'); await p.waitForFunction(() => window.icons); const r = await p.evaluate((o) => window.icons(o), process.argv[3] ?? ''); await b.close(); for (const [k, v] of Object.entries(r)) fs.writeFileSync(`${process.argv[2]}/${k}.png`, Buffer.from(v, 'base64')); console.log(Object.keys(r).join(', '));

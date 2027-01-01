@@ -1,7 +1,7 @@
 {
   "name": "goods-arrange-puzzle-3d",
   "private": true,
-  "version": "0.4.0",
+  "version": "1.0.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -19,6 +19,7 @@
     "@capacitor/android": "7.6.11",
     "@capacitor/app": "7.1.2",
     "@capacitor/core": "7.6.11",
+    "@capacitor/network": "7.0.4",
     "@fontsource-variable/fredoka": "6.0.1"
   },
   "devDependencies": {

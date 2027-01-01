@@ -20,6 +20,13 @@ coverage/
 *.tar.gz
 *.tgz
 
+# Videos
+*.mp4
+*.mov
+*.webm
+*.mkv
+*.avi
+
 # Private: never put these in git
 *.jks
 *.keystore

@@ -21,8 +21,9 @@ function admob(): AdDriver {
         AdMob.addListener(R.Dismissed, () => on?.closed()), AdMob.addListener(R.FailedToShow, () => on?.failed()),
         AdMob.addListener(F.Showed, () => on?.opened()), AdMob.addListener(F.Dismissed, () => on?.closed()), AdMob.addListener(F.FailedToShow, () => on?.failed()),
       ]);
+      // Every ad is a child ad. Google says not to set the under-age-of-consent tag as well: child-directed already covers it.
       // These settings are applied by the plugin before the SDK starts, and nothing loads until this returns.
-      await AdMob.initialize({ tagForChildDirectedTreatment: true, tagForUnderAgeOfConsent: true, maxAdContentRating: MaxAdContentRating.General, initializeForTesting: ids.debug });
+      await AdMob.initialize({ tagForChildDirectedTreatment: true, maxAdContentRating: MaxAdContentRating.General, initializeForTesting: ids.debug });
     },
     async banner(failed) { bannerFailed = failed; await AdMob.showBanner({ adId: ids.banner, isTesting: ids.testAds, adSize: BannerAdSize.ADAPTIVE_BANNER, position: BannerAdPosition.BOTTOM_CENTER, margin: 0, npa }); },
     async load(kind) { const o = { adId: kind === 'full' ? ids.full : ids.reward, isTesting: ids.testAds, npa }; await (kind === 'full' ? AdMob.prepareInterstitial(o) : AdMob.prepareRewardVideoAd(o)); },

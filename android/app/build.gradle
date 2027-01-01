@@ -31,8 +31,8 @@ android {
         applicationId "com.karavyasolutions.goodsarrangepuzzle3d"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 6
-        versionName "0.4.0"
+        versionCode 13
+        versionName "1.0.0"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -71,6 +71,9 @@ dependencies {
     implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
     implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
     implementation project(':capacitor-android')
+    // Connects the game to the Firebase project in google-services.json. Kept child-safe by the settings in AndroidManifest.xml.
+    implementation platform("com.google.firebase:firebase-bom:33.7.0")
+    implementation "com.google.firebase:firebase-analytics"
     // For the banner size only; same version as the ads plugin.
     implementation "com.google.android.gms:play-services-ads:24.7.+"
     testImplementation "junit:junit:$junitVersion"

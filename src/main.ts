@@ -1,12 +1,15 @@
 import './style.css';
 import { App } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
+import { Network } from '@capacitor/network';
 import { Ads } from './ads/ads';
 import { chooseDriver } from './ads/drivers';
 import { buzz, matchSound, music, mute, sfx, unlockAudio } from './audio';
 import { ACHIEVEMENTS, AD_REWARD_COINS, BOOSTERS, LEVEL_COINS, LEVEL_COUNT, type BoosterId, FULLSCREEN, PRODUCTS, REVIVE, STORES, booster, product, store } from './core/content';
 import data from './core/levels.data.json';
+import { GAMES, PUBLISHER_URL, gameUrl } from './core/games';
 import { type LevelData, nearestFree } from './core/rules';
+import { POLICY } from './core/policy';
 import * as S from './core/save';
 import { Session } from './core/session';
 import { Stage } from './three/stage';
@@ -29,13 +32,20 @@ function pop(x: number, y: number, html: string) { const e = document.createElem
 
 // ---- ads: this file only asks, src/ads decides ------------------------------------------------------------------------
 const ads = new Ads({
-  pause() { adPause = true; stage.cancel(); stage.sleep(true); mute(true); }, resume() { adPause = false; stage.sleep(false); mute(false); },
+  pause() { adPause = true; stage.cancel(); stage.sleep(true); mute(true); }, resume() { adPause = false; stage.sleep(offline); mute(offline); },
   waiting(cancel) {
     const back = overlay, html = modal.innerHTML; open('waiting', 'Getting your ad', `<div class="spin"></div><p class="mid soft">This can take a few seconds.</p>${btn('cancel-ad', 'Cancel', 'alt wide')}`, false); cancelAd = cancel;
     return () => { overlay = back; modal.innerHTML = html; modal.classList.toggle('on', !!back); };
   },
 });
 let cancelAd = () => {};
+
+// ---- online only: without internet the game waits behind one screen ---------------------------------------------------
+let offline = false, netTimer: ReturnType<typeof setTimeout> | undefined;
+function setOffline(on: boolean) { if (on === offline) return; offline = on; $('offline').classList.toggle('on', on); if (on) stage.cancel(); if (!adPause) { stage.sleep(on); mute(on || document.hidden); } }
+/** Short drop-outs, such as changing from Wi-Fi to mobile data, do not interrupt play. */
+function netChanged(connected: boolean) { clearTimeout(netTimer); if (connected) setOffline(false); else netTimer = setTimeout(() => setOffline(true), 1500); }
+async function checkNet() { const s = await Network.getStatus().catch(() => ({ connected: navigator.onLine })); clearTimeout(netTimer); setOffline(!s.connected); return s.connected; }
 async function watch(grant: () => void, done: () => void) {
   const r = await ads.reward(grant);
   if (r === 'earned') { sfx('coin'); done(); } else if (r === 'closed-early') toast('Watch the whole ad to get the reward.'); else if (r === 'unavailable') toast('No ad is ready right now. Please try again later.');
@@ -75,7 +85,14 @@ const PANELS: Record<string, (arg: string) => void> = {
   },
   settings() {
     const s = S.save.settings, row = (k: string, n: string, on: boolean) => `<div class="item"><div><b>${n}</b></div><button class="switch" role="switch" aria-checked="${on}" aria-label="${n}" data-act="toggle" data-arg="${k}"></button></div>`;
-    open('settings', 'Settings', `${row('sound', 'Sounds', s.sound)}${row('music', 'Music', s.music)}${row('vibrate', 'Vibration', s.vibrate)}${row('quality', 'High quality graphics', s.quality === 'high')}<p class="mid soft">Goods Arrange Puzzle 3D ${__VERSION__}<br>Progress is kept on this phone only.</p>`);
+    open('settings', 'Settings', `${row('sound', 'Sounds', s.sound)}${row('music', 'Music', s.music)}${row('vibrate', 'Vibration', s.vibrate)}${row('quality', 'High quality graphics', s.quality === 'high')}${btn('open', 'Privacy Policy', 'alt wide', 'privacy')}<p class="mid soft">Goods Arrange Puzzle 3D ${__VERSION__}<br>Progress is kept on this phone only.</p>`);
+  },
+  privacy() {
+    open('privacy', esc(POLICY.title), `<div class="policy"><p>${esc(POLICY.intro)}</p><ol>${POLICY.points.map(([h, t]) => `<li><b>${esc(h)}:</b> ${esc(t)}</li>`).join('')}</ol><p>${esc(POLICY.thanks)}</p><p class="soft">${esc(POLICY.rights)}</p></div>`);
+  },
+  /** Plain links: the app hands any outside address to Android, which opens it in Google Play. */
+  games() {
+    open('games', 'More games', `<p class="mid soft">Tap a game to see it on Google Play.</p><div class="games">${GAMES.map(([id, name]) => `<a href="${gameUrl(id)}" target="_blank" rel="noopener"><img src="./games/${id}.webp" alt="" />${esc(name)}</a>`).join('')}</div><a class="btn wide" href="${PUBLISHER_URL}" target="_blank" rel="noopener">See all on Google Play</a>`);
   },
   pause() { open('pause', 'Paused', `${btn('close', 'Keep playing', 'wide')}${btn('restart', 'Start again', 'alt wide')}${btn('settings', 'Settings', 'alt wide')}${btn('quit', 'Leave level', 'alt wide')}`, false); },
   start(arg) {
@@ -96,9 +113,9 @@ function sky() { const s = store(S.save.store); document.documentElement.style.s
 function home() {
   screen = 'home'; const n = Math.min(LEVEL_COUNT, S.save.unlocked), all = S.save.unlocked > LEVEL_COUNT;
   ui.innerHTML = `<div class="bar"><button class="round" data-act="open" data-arg="profile" aria-label="Profile">${ICON.user}${S.claimable().length ? `<span class="badge">${S.claimable().length}</span>` : ''}</button><button class="pill" data-act="open" data-arg="shop" aria-label="${S.save.coins} coins, open shop">${ICON.coin}${S.save.coins}</button><span class="gap"></span><button class="round" data-act="open" data-arg="settings" aria-label="Settings">${ICON.gear}</button></div>
-    <div class="dock">${btn('open', `Level ${n}<small>${all ? `All ${LEVEL_COUNT} done! Play again` : LEVELS[n - 1].tier}</small>`, 'play', `start:${n}`)}<div class="nav"><button data-act="open" data-arg="levels">${ICON.map}Levels</button><button data-act="open" data-arg="stores">${ICON.store}Stores</button><button data-act="open" data-arg="shop">${ICON.coin}Coins</button><button data-act="open" data-arg="profile">${ICON.star}Awards</button></div></div>`;
+    <div class="dock">${btn('open', `Level ${n}<small>${all ? `All ${LEVEL_COUNT} done! Play again` : LEVELS[n - 1].tier}</small>`, 'play', `start:${n}`)}${btn('open', `${ICON.games}More games`, 'alt more', 'games')}<div class="nav"><button data-act="open" data-arg="levels">${ICON.map}Levels</button><button data-act="open" data-arg="stores">${ICON.store}Stores</button><button data-act="open" data-arg="shop">${ICON.coin}Coins</button><button data-act="open" data-arg="profile">${ICON.star}Awards</button></div></div>`;
 }
-function goHome() { game = null; clearTimeout(autoHint); sky(); overlay = null; modal.classList.remove('on'); modal.innerHTML = ''; home(); stage.openShop(store(S.save.store)); stage.setPadding(70, 165); }
+function goHome() { game = null; clearTimeout(autoHint); sky(); overlay = null; modal.classList.remove('on'); modal.innerHTML = ''; home(); stage.openShop(store(S.save.store)); stage.setPadding(70, 223); }
 
 // ---- playing ----------------------------------------------------------------------------------------------------------
 const TIPS: Record<number, string> = { 1: 'Drag goods so three of the same stand on one shelf.', 2: 'You can also tap a product, then tap a shelf.', 4: 'Watch the clock! Be quick to earn 3 stars.', 7: 'More goods wait behind. Clear the front to reach them.', 13: 'Fill the order at the top. You can leave the rest.', 26: 'No clock here, but your moves are limited.', 51: 'A closed shelf opens after the number of matches it shows.', 60: 'Boxed goods show what they are when they reach the front.', 76: 'Now both time and moves count. Good luck!', 101: 'Rush hour! The clock runs a little faster here.', 126: 'No clock here. Plan ahead and save your moves.', 176: 'Many shelves are closed. Make matches to open them.' };
@@ -131,7 +148,7 @@ function show(ev: ReturnType<Session['play']>) {
   stage.play(ev, (n) => { const c = before + n + 1; matchSound(c); buzz(18); const p = spots[n]; pop(p.x, p.y, `+${100 * c}${c > 1 ? `<br>Combo ${c}x` : ''}`); }); hud(); teach(); finishIfOver(ev.some((e) => e.kind === 'match') ? 950 : 350);
 }
 const stage = new Stage(canvas, {
-  active: () => screen === 'game' && !overlay && !adPause && game?.status === 'playing',
+  active: () => screen === 'game' && !overlay && !adPause && !offline && game?.status === 'playing',
   behind: () => toast('That one is behind. Clear the front of its shelf first.'),
   picked: () => { sfx('pick'); clearTimeout(autoHint); },
   allowed: (from, shelf) => !!game && shelf !== from.shelf && game.board.shelves[shelf].lock <= game.board.matches && nearestFree(game.board, shelf, 1) >= 0,
@@ -162,7 +179,7 @@ async function breakAd() { const l = game?.level.id ?? 0; if (l >= FULLSCREEN.fi
 
 const ACTIONS: Record<string, (arg: string) => unknown> = {
   open(a) { const [p, x = ''] = a.split(':'); if (p === 'pause' && game?.status !== 'playing') return; PANELS[p](x); },
-  close() { if (overlay === 'unlock') PANELS.stores(''); else if (overlay === 'settings' && screen === 'game') PANELS.pause(''); else close(); },
+  close() { if (overlay === 'unlock') PANELS.stores(''); else if (overlay === 'privacy') PANELS.settings(''); else if (overlay === 'settings' && screen === 'game') PANELS.pause(''); else close(); },
   settings() { PANELS.settings(''); }, level(a) { PANELS.start(a); }, go: begin, use: (a) => use(a as BoosterId), 'cancel-ad': () => cancelAd(),
   pick(a) { const k = a as BoosterId; if (picks.has(k)) picks.delete(k); else { const need = [...picks, k].reduce((n, p) => n + booster(p).cost, 0); if (need > S.save.coins) { toast(`You need ${need - S.save.coins} more coins.`); return; } picks.add(k); } modal.querySelector(`[data-arg=${a}]`)!.setAttribute('aria-pressed', String(picks.has(k))); },
   'use-now'(a) { close(); use(a as BoosterId, true); },
@@ -176,6 +193,7 @@ const ACTIONS: Record<string, (arg: string) => unknown> = {
   'buy-store'(a) { if (S.buyStore(a)) { S.save.store = a; S.persist(); sfx('win'); goHome(); toast(`${store(a).name} is open!`); } },
   claim(a) { const n = S.claim(a); if (n) { sfx('coin'); toast(`+${n} coins`); } PANELS.profile(''); },
   toggle(a) { const s = S.save.settings; if (a === 'quality') { s.quality = s.quality === 'high' ? 'low' : 'high'; stage.setQuality(s.quality === 'high'); } else { const k = a as 'sound' | 'music' | 'vibrate'; s[k] = !s[k]; music(); } S.persist(); PANELS.settings(''); },
+  async 'retry-net'() { if (!await checkNet()) toast('Still no internet. Check your connection.'); },
   restart() { S.recordLoss(); begin(String(game!.level.id)); }, quit() { S.recordLoss(); goHome(); }, 'give-up'() { S.recordLoss(); goHome(); }, retry() { S.recordLoss(); begin(String(game!.level.id)); },
   async leave() { await breakAd(); goHome(); }, async next() { const n = game!.level.id + 1; await breakAd(); PANELS.start(String(n)); },
 };
@@ -184,11 +202,11 @@ document.addEventListener('click', async (e) => { const b = (e.target as HTMLEle
   const r = ACTIONS[a]?.(b.dataset.arg ?? ''); if (r instanceof Promise) { const wait = a.startsWith('ad-'); acting = !wait; try { await r; } finally { acting = false; } } });
 modal.addEventListener('change', (e) => { const t = e.target as HTMLInputElement; if (t.classList.contains('name')) { S.save.name = t.value.trim() || 'Shopkeeper'; S.persist(); } });
 addEventListener('pointerdown', () => unlockAudio(), { capture: true });
-function away(hidden: boolean) { if (adPause) return; mute(hidden); stage.sleep(hidden); if (hidden && screen === 'game' && !overlay && game?.status === 'playing') PANELS.pause(''); }
+function away(hidden: boolean) { if (adPause) return; if (!hidden) void checkNet(); mute(hidden || offline); stage.sleep(hidden || offline); if (hidden && screen === 'game' && !overlay && game?.status === 'playing') PANELS.pause(''); }
 document.addEventListener('visibilitychange', () => away(document.hidden));
 let last = performance.now();
-setInterval(() => { const n = performance.now(), dt = Math.min(1, (n - last) / 1000); last = n; if (!game || screen !== 'game') return; game.paused = !!overlay || adPause || document.hidden; if (game.tick(dt)) { stage.cancel(); finishIfOver(300); } if (game.status === 'playing') ticker(); }, 100);
-function back() { if (overlay === 'waiting') cancelAd(); else if (overlay === 'won') void ACTIONS.leave(''); else if (overlay === 'lost') ACTIONS['give-up'](''); else if (overlay) ACTIONS.close(''); else if (screen === 'game') ACTIONS.open('pause'); else void App.minimizeApp(); }
+setInterval(() => { const n = performance.now(), dt = Math.min(1, (n - last) / 1000); last = n; if (!game || screen !== 'game') return; game.paused = !!overlay || adPause || offline || document.hidden; if (game.tick(dt)) { stage.cancel(); finishIfOver(300); } if (game.status === 'playing') ticker(); }, 100);
+function back() { if (offline) void App.minimizeApp(); else if (overlay === 'waiting') cancelAd(); else if (overlay === 'won') void ACTIONS.leave(''); else if (overlay === 'lost') ACTIONS['give-up'](''); else if (overlay) ACTIONS.close(''); else if (screen === 'game') ACTIONS.open('pause'); else void App.minimizeApp(); }
 
 async function start() {
   S.load(); const driver = chooseDriver(); if (driver) document.documentElement.style.setProperty('--ad', `${14 + await driver.bannerHeight().catch(() => 50)}px`);
@@ -196,6 +214,7 @@ async function start() {
   await Promise.race([Promise.all([document.fonts.load('700 40px "Fredoka Variable"'), stage.scene.whenReadyAsync()]), new Promise((r) => setTimeout(r, 5000))]);
   goHome(); music(); requestAnimationFrame(() => $('splash').classList.add('off')); setTimeout(() => $('splash').remove(), 700);
   if (Capacitor.isNativePlatform()) { void App.addListener('backButton', back); void App.addListener('appStateChange', ({ isActive }) => away(!isActive)); }
+  void Network.addListener('networkStatusChange', (s) => netChanged(s.connected)); await checkNet();
   void ads.start(driver);
 }
 if (import.meta.env.DEV) Object.assign(window, { tm: { S, stage, begin, goHome, open: (p: string, a = '') => PANELS[p](a), game: () => game, goods: PRODUCTS } });
